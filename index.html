@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#100b23">
+<link rel="icon" href="data:,">
+<title>Nocturne Charts — Fly-through preview</title>
+<link rel="preload" as="image" href="assets/poster.jpg" fetchpriority="high">
+<link rel="preload" as="font" type="font/ttf" href="assets/fraunces.ttf" crossorigin>
+<link rel="preload" as="font" type="font/ttf" href="assets/manrope.ttf" crossorigin>
+<style>
+@font-face{font-family:Fraunces;src:url("assets/fraunces.ttf") format("truetype");font-weight:100 900;font-display:swap}
+@font-face{font-family:Manrope;src:url("assets/manrope.ttf") format("truetype");font-weight:200 800;font-display:swap}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#100b23}
+body{background:#100b23;color:#fff9f2;font-family:Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+
+/* scroll track: short, about 4 screens of travel */
+.track{height:500vh;height:500svh}
+
+.stage{position:fixed;inset:0;overflow:hidden;background:#100b23 url("assets/poster.jpg") center/cover no-repeat}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s ease}
+.stage canvas.ready{opacity:1}
+.stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:
+  linear-gradient(180deg,rgba(16,11,35,.55),rgba(16,11,35,0) 22%,rgba(16,11,35,0) 55%,rgba(16,11,35,.62) 100%),
+  radial-gradient(120% 80% at 50% 50%,rgba(16,11,35,0) 55%,rgba(16,11,35,.35) 100%)}
+
+.top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 0}
+.brand{display:flex;align-items:center;gap:8px;font:500 17px Fraunces,serif;letter-spacing:.2px;color:#fff5e6;text-shadow:0 1px 12px rgba(10,5,30,.6)}
+.brand svg{width:22px;height:22px}
+.skip{min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 18px;border-radius:30px;border:1px solid rgba(255,255,255,.38);background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.08));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 22px rgba(7,3,22,.22),inset 0 1px 0 rgba(255,255,255,.18);font:700 14px Manrope,sans-serif;color:#fff9f2}
+.skip:focus-visible,.enter:focus-visible{outline:2px solid #ffe7bc;outline-offset:3px}
+
+.scene{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 64px);z-index:4;display:flex;justify-content:center;pointer-events:none;opacity:0;will-change:opacity,transform}
+.card{max-width:358px;width:100%;text-align:center;padding:18px 20px 20px;border-radius:28px;border:1px solid rgba(255,255,255,.3);background:linear-gradient(145deg,rgba(44,27,77,.55),rgba(25,17,53,.62));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 15px 35px rgba(5,2,20,.25),inset 0 1px 0 rgba(255,255,255,.14)}
+.kicker{font:600 12.5px Manrope,sans-serif;letter-spacing:.6px;text-transform:uppercase;color:#f3e3ff}
+.scene h1,.scene h2{font:500 30px/1.12 Fraunces,serif;letter-spacing:-.4px;margin-top:6px;color:#fff9f2;text-wrap:balance}
+.scene h1 em,.scene h2 em{font-style:italic;color:#ffe9c9}
+.scene p{margin-top:8px;font-size:15px;line-height:1.5;color:#f4eafa}
+.scene.opening{top:calc(env(safe-area-inset-top,0px) + 92px);bottom:auto}
+.scene.opening .card{background:linear-gradient(145deg,rgba(44,27,77,.42),rgba(25,17,53,.5))}
+.scene.opening h1{font-size:36px}
+.scene.finale .card{pointer-events:auto;padding-bottom:22px}
+.enter{margin-top:16px;min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 28px;border-radius:30px;background:linear-gradient(135deg,#fff4e8,#efd9f5);color:#2c1945;font:800 16px Manrope,sans-serif;box-shadow:0 0 28px rgba(241,202,255,.35),0 8px 20px rgba(7,3,22,.25)}
+
+.hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);z-index:4;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 12.5px Manrope,sans-serif;color:#f3e3ff;letter-spacing:.3px;pointer-events:none;transition:opacity .3s}
+.hint i{display:block;width:22px;height:22px;border-right:1.5px solid #f3e3ff;border-bottom:1.5px solid #f3e3ff;transform:rotate(45deg);animation:bob 1.8s ease-in-out infinite;opacity:.85}
+@keyframes bob{0%,100%{transform:translateY(-3px) rotate(45deg)}50%{transform:translateY(3px) rotate(45deg)}}
+
+.rail{position:fixed;right:9px;top:50%;transform:translateY(-50%);z-index:4;width:3px;height:120px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.rail b{display:block;width:100%;height:100%;transform-origin:top;transform:scaleY(0);background:linear-gradient(#ffe9c9,#efd9f5);border-radius:3px}
+
+.load{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 58px);z-index:3;font:600 11.5px Manrope,sans-serif;color:rgba(244,234,250,.75);opacity:0;transition:opacity .4s;pointer-events:none}
+.load.on{opacity:1}
+
+/* Reduced motion: one calm static screen, no scrolling flight */
+.static-list{display:none}
+@media (prefers-reduced-motion: reduce){
+  .track{height:auto;min-height:100vh;min-height:100svh}
+  .stage{position:fixed;background-image:url("assets/poster-end.jpg")}
+  .stage canvas{display:none}
+  .hint,.rail,.load{display:none}
+  .scene{display:none}
+  .static-list{position:relative;z-index:4;display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 84px) 16px calc(env(safe-area-inset-bottom,0px) + 24px)}
+  .static-list .card{margin:0 auto}
+  .static-list h2{font-size:24px}
+  .static-list .finale{margin-top:4px}
+  .static-list .finale .card{background:linear-gradient(145deg,rgba(44,27,77,.7),rgba(25,17,53,.76))}
+}
+@media (min-aspect-ratio: 5/6){
+  .stage{background-size:auto 100%;background-position:center}
+}
+</style>
+</head>
+<body>
+<div class="stage" aria-hidden="true">
+  <canvas id="film"></canvas>
+</div>
+
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 13.9A7 7 0 0 1 15.5 3.5Z" fill="#ffe9c9"/><circle cx="18.5" cy="6" r="1.1" fill="#efd9f5"/></svg>
+    <span>Nocturne Charts</span>
+  </div>
+  <a class="skip" id="skip" href="https://chelsramirez.github.io/nocturne-charts/">Skip</a>
+</header>
+
+<main class="track" id="track">
+  <section class="scene opening" data-scene="0">
+    <div class="card">
+      <div class="kicker">Nocturne Charts</div>
+      <h1>Somewhere between the stars, <em>your story begins.</em></h1>
+    </div>
+  </section>
+  <section class="scene" data-scene="1">
+    <div class="card">
+      <h2>Drift past the <em>lavender world</em>, soft as a first wish.</h2>
+    </div>
+  </section>
+  <section class="scene" data-scene="2">
+    <div class="card">
+      <h2>Circle the <em>rose planet</em>, where old dreams still glow.</h2>
+    </div>
+  </section>
+  <section class="scene" data-scene="3">
+    <div class="card">
+      <h2>Follow the <em>teal world</em>, calm as deep water.</h2>
+    </div>
+  </section>
+  <section class="scene finale" data-scene="4">
+    <div class="card">
+      <div class="kicker">You have arrived</div>
+      <h2>The pearl moon is waiting. <em>Come see your sky.</em></h2>
+      <a class="enter" href="https://chelsramirez.github.io/nocturne-charts/">Enter your charts <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <div class="static-list">
+    <div class="card"><div class="kicker">Nocturne Charts</div><h2>Somewhere between the stars, <em>your story begins.</em></h2></div>
+    <div class="card"><h2>Drift past the <em>lavender world</em>, soft as a first wish.</h2></div>
+    <div class="card"><h2>Circle the <em>rose planet</em>, where old dreams still glow.</h2></div>
+    <div class="card"><h2>Follow the <em>teal world</em>, calm as deep water.</h2></div>
+    <div class="card finale"><div class="kicker">You have arrived</div><h2>The pearl moon is waiting. <em>Come see your sky.</em></h2><a class="enter" href="https://chelsramirez.github.io/nocturne-charts/">Enter your charts <span aria-hidden="true">→</span></a></div>
+  </div>
+</main>
+
+<div class="hint" id="hint"><span>Scroll to drift</span><i></i></div>
+<div class="rail" aria-hidden="true"><b id="railfill"></b></div>
+<div class="load" id="load">Gathering starlight…</div>
+
+<noscript><style>.scene{display:none}.static-list{position:relative;z-index:4;display:flex;flex-direction:column;gap:10px;padding:90px 16px 24px}.hint,.rail{display:none}.track{height:auto}</style></noscript>
+
+<script>
+(function(){
+  var N = 242;
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var canvas = document.getElementById("film");
+  var ctx = canvas.getContext("2d", { alpha: false });
+  var scenes = [].slice.call(document.querySelectorAll(".scene"));
+  var hint = document.getElementById("hint");
+  var rail = document.getElementById("railfill");
+  var loadEl = document.getElementById("load");
+
+  // Scene windows in scroll progress [fadeInStart, fullStart, fullEnd, fadeOutEnd]
+  var windows = [
+    [-1, 0, 0.07, 0.14],
+    [0.15, 0.20, 0.29, 0.35],
+    [0.38, 0.43, 0.53, 0.59],
+    [0.63, 0.68, 0.77, 0.83],
+    [0.87, 0.93, 2, 3]
+  ];
+
+  function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+  function smooth(t){ t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+  function progress(){
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    return max > 0 ? clamp(window.scrollY / max, 0, 1) : 0;
+  }
+
+  // ---------- frame store (image sequence, decoded in a sliding window) ----------
+  var frames = new Array(N);      // decoded ImageBitmap or HTMLImageElement
+  var state = new Array(N);       // 0 none, 1 loading, 2 ready
+  for (var i = 0; i < N; i++) state[i] = 0;
+  var loadedCount = 0;
+  var target = 0, drawn = -1, current = 0;
+  var canBitmap = typeof createImageBitmap === "function";
+  var KEEP = 36;                  // decoded frames kept around the playhead
+
+  function url(i){ return "assets/frames/f" + String(i).padStart(3, "0") + ".webp"; }
+
+  function release(i){
+    var f = frames[i];
+    if (f && f.close) f.close();
+    frames[i] = null; state[i] = 0;
+  }
+
+  function load(i){
+    if (i < 0 || i >= N || state[i]) return Promise.resolve();
+    state[i] = 1;
+    if (canBitmap && window.fetch) {
+      return fetch(url(i)).then(function(r){ return r.blob(); }).then(function(b){ return createImageBitmap(b); }).then(function(bmp){
+        if (state[i] !== 1) { bmp.close && bmp.close(); return; }
+        frames[i] = bmp; state[i] = 2; loadedCount++; onLoaded(i);
+      }).catch(function(){ state[i] = 0; loadImg(i); });
+    }
+    return loadImg(i);
+  }
+
+  function loadImg(i){
+    if (i < 0 || i >= N || state[i]) return Promise.resolve();
+    state[i] = 1;
+    return new Promise(function(res){
+      var img = new Image();
+      img.decoding = "async";
+      img.onload = function(){ frames[i] = img; state[i] = 2; loadedCount++; onLoaded(i); res(); };
+      img.onerror = function(){ state[i] = 0; res(); };
+      img.src = url(i);
+    });
+  }
+
+  function onLoaded(i){
+    if (loadedCount === 1) canvas.classList.add("ready");
+    if (loadedCount > 12) loadEl.classList.remove("on");
+    schedule();
+  }
+
+  // coarse-to-fine loading order: every 8th, then every 4th, every 2nd, the rest
+  var order = [];
+  (function(){
+    var seen = {};
+    [8, 4, 2, 1].forEach(function(step){
+      for (var k = 0; k < N; k += step) if (!seen[k]) { seen[k] = 1; order.push(k); }
+    });
+    if (!seen[N - 1]) order.push(N - 1);
+  })();
+  var cursor = 0, inflight = 0, CONC = 6;
+  function pump(){
+    while (inflight < CONC && cursor < order.length) {
+      var idx = order[cursor++];
+      if (state[idx]) continue;
+      inflight++;
+      load(idx).then(function(){ inflight--; pump(); });
+    }
+  }
+
+  function nearestReady(i){
+    if (state[i] === 2) return i;
+    for (var d = 1; d < N; d++) {
+      // prefer the frame just behind in the direction of travel, then either side
+      if (i - d >= 0 && state[i - d] === 2) return i - d;
+      if (i + d < N && state[i + d] === 2) return i + d;
+    }
+    return -1;
+  }
+
+  function trim(){
+    for (var k = 0; k < N; k++) {
+      if (state[k] === 2 && Math.abs(k - target) > KEEP && k !== drawn) release(k);
+    }
+  }
+  // If frames get released, allow reloading them later: rebuild order around playhead on demand.
+  function ensureNear(){
+    for (var d = 0; d <= KEEP; d++) {
+      if (target - d >= 0 && !state[target - d]) { load(target - d); }
+      if (target + d < N && !state[target + d]) { load(target + d); }
+    }
+  }
+
+  function sizeCanvas(){
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; drawn = -1; }
+  }
+
+  function drawCover(img){
+    var cw = canvas.width, ch = canvas.height;
+    var iw = img.width, ih = img.height;
+    if (cw / ch > (iw / ih) * 1.2) {
+      // wide screens: show the full portrait frame, fill the sides with a soft blurred copy
+      var sb = Math.max(cw / iw, ch / ih) * 1.1;
+      ctx.save();
+      ctx.filter = "blur(28px) brightness(.7)";
+      ctx.drawImage(img, (cw - iw * sb) / 2, (ch - ih * sb) / 2, iw * sb, ih * sb);
+      ctx.restore();
+      var sf = ch / ih, fw = iw * sf, fx = (cw - fw) / 2;
+      ctx.drawImage(img, fx, 0, fw, ch);
+      var g1 = ctx.createLinearGradient(fx, 0, fx + 70, 0);
+      g1.addColorStop(0, "rgba(16,11,35,.55)"); g1.addColorStop(1, "rgba(16,11,35,0)");
+      ctx.fillStyle = g1; ctx.fillRect(fx, 0, 70, ch);
+      var g2 = ctx.createLinearGradient(fx + fw, 0, fx + fw - 70, 0);
+      g2.addColorStop(0, "rgba(16,11,35,.55)"); g2.addColorStop(1, "rgba(16,11,35,0)");
+      ctx.fillStyle = g2; ctx.fillRect(fx + fw - 70, 0, 70, ch);
+      return;
+    }
+    var s = Math.max(cw / iw, ch / ih);
+    var dw = iw * s, dh = ih * s;
+    ctx.drawImage(img, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+  }
+
+  // ---------- render loop ----------
+  var ticking = false;
+  function schedule(){ if (!ticking) { ticking = true; requestAnimationFrame(render); } }
+
+  function render(){
+    ticking = false;
+    var p = progress();
+
+    // text scenes
+    for (var s = 0; s < scenes.length; s++) {
+      var w = windows[s];
+      var a = smooth((p - w[0]) / (w[1] - w[0]));
+      var b = 1 - smooth((p - w[2]) / (w[3] - w[2]));
+      var o = Math.min(a, b);
+      scenes[s].style.opacity = o.toFixed(3);
+      scenes[s].style.transform = "translateY(" + ((1 - o) * 18).toFixed(1) + "px)";
+      scenes[s].style.visibility = o < 0.01 ? "hidden" : "visible";
+      if (s === 4) scenes[s].querySelector(".card").style.pointerEvents = o > 0.5 ? "auto" : "none";
+    }
+    hint.style.opacity = (1 - smooth(p / 0.05)).toFixed(3);
+    rail.style.transform = "scaleY(" + p.toFixed(4) + ")";
+
+    if (reduce) return;
+    target = Math.round(p * (N - 1));
+    // gentle easing of the playhead toward the scroll target for buttery motion
+    current += (target - current) * 0.35;
+    if (Math.abs(target - current) < 0.5) current = target;
+    var want = Math.round(current);
+    var idx = nearestReady(want);
+    if (idx >= 0 && idx !== drawn) {
+      sizeCanvas();
+      drawCover(frames[idx]);
+      drawn = idx;
+      if (!canvas.classList.contains("ready")) canvas.classList.add("ready");
+    }
+    if (current !== target) schedule();
+  }
+
+  if (!reduce) {
+    sizeCanvas();
+    setTimeout(function(){ if (loadedCount < 12) loadEl.classList.add("on"); }, 900);
+    load(0).then(pump);
+    pump();
+    setInterval(function(){ trim(); ensureNear(); }, 1500);
+  }
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", function(){ sizeCanvas(); schedule(); });
+  window.addEventListener("pageshow", schedule);
+  schedule();
+
+  // expose for testing
+  window.__fly = { progress: progress, get drawn(){ return drawn; }, get loaded(){ return loadedCount; }, N: N };
+})();
+</script>
+</body>
+</html>
